@@ -9,6 +9,7 @@ irreversible writes).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from .intent import (
     Action,
@@ -21,6 +22,9 @@ from .intent import (
     parse_actions,
 )
 from .wrike_client import WrikeClient
+
+if TYPE_CHECKING:
+    from .store import ChangeFeed
 
 
 @dataclass
@@ -46,10 +50,17 @@ class ExecutionReport:
 class Assistant:
     """Coordinates the intent parser and the Wrike client."""
 
-    def __init__(self, wrike: WrikeClient, anthropic_client, model: str) -> None:
+    def __init__(
+        self,
+        wrike: WrikeClient,
+        anthropic_client,
+        model: str,
+        feed: "ChangeFeed | None" = None,
+    ) -> None:
         self.wrike = wrike
         self._anthropic = anthropic_client
         self._model = model
+        self._feed = feed
         # Remember the last task so follow-up sentences can omit it.
         self._last_task: str | None = None
 
@@ -137,15 +148,45 @@ class Assistant:
     def _what_changed(self, action: WhatChanged) -> str:
         from .timesheet import parse_since  # local import to avoid a cycle
 
-        # TODO: resolve project/folder name -> folder id (GET /folders). For now,
-        # assume the caller passes a folder id; a name lookup is a small addition.
-        folder_id = action.project
         since = parse_since(action.since)
+        folder_id = self._resolve_folder(action.project)
+
+        # Preferred path: rich transitions from the webhook change-feed.
+        if self._feed is not None:
+            task_ids = self.wrike.folder_task_ids(folder_id)
+            titles = {tid: tid for tid in task_ids}
+            events = self._feed.changes_since(since, task_ids)
+            if events:
+                # Resolve titles lazily, only for tasks that actually changed.
+                changed = {e.task_id for e in events if e.task_id}
+                for tid in changed:
+                    try:
+                        titles[tid] = self.wrike.get_task(tid).get("title", tid)
+                    except Exception:
+                        pass
+                lines = [
+                    f"{titles.get(e.task_id, e.task_id)}: {e.describe()}"
+                    for e in events
+                ]
+                return f"Changes in '{action.project}' since {action.since}:\n" + "\n".join(
+                    f"  • {line}" for line in lines
+                )
+
+        # Fallback: snapshot of tasks updated in the window.
         tasks = self.wrike.updated_tasks(folder_id, since)
         if not tasks:
             return f"Nothing changed in '{action.project}' since {action.since}."
         bullets = "; ".join(t.get("title", t["id"]) for t in tasks[:20])
-        return f"Changed since {action.since}: {bullets}"
+        return f"Changed in '{action.project}' since {action.since}: {bullets}"
+
+    def _resolve_folder(self, project_ref: str) -> str:
+        """Resolve a project/folder reference (id or name) to a folder id."""
+        if _looks_like_id(project_ref):
+            return project_ref
+        folder = self.wrike.find_folder_by_name(project_ref)
+        if not folder:
+            raise ValueError(f"No project/folder found matching '{project_ref}'.")
+        return folder["id"]
 
 
 def _describe(action: Action) -> str:

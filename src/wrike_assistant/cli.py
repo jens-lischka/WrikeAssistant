@@ -6,6 +6,8 @@ import typer
 
 from .assistant import Assistant
 from .config import get_settings
+from .digest import build_daily_digest, parse_digest_projects
+from .store import ChangeFeed
 from .timesheet import check_missing_hours
 from .wrike_client import WrikeClient
 
@@ -22,7 +24,8 @@ def _build_assistant() -> Assistant:
         raise typer.BadParameter("ANTHROPIC_API_KEY is not set (see .env.example).")
     wrike = WrikeClient(settings.wrike_token, settings.wrike_base_url)
     anthropic_client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    return Assistant(wrike, anthropic_client, settings.anthropic_model)
+    feed = ChangeFeed(settings.change_feed_path)
+    return Assistant(wrike, anthropic_client, settings.anthropic_model, feed=feed)
 
 
 @app.command()
@@ -73,6 +76,20 @@ def timesheet_check() -> None:
     wrike = WrikeClient(settings.wrike_token, settings.wrike_base_url)
     report = check_missing_hours(wrike, settings.expected_daily_hours)
     typer.echo(report.render())
+
+
+@app.command("daily-digest")
+def daily_digest() -> None:
+    """Print the daily digest: missing hours + per-project changes."""
+    settings = get_settings()
+    if not settings.wrike_token:
+        raise typer.BadParameter("WRIKE_TOKEN is not set (see .env.example).")
+    wrike = WrikeClient(settings.wrike_token, settings.wrike_base_url)
+    feed = ChangeFeed(settings.change_feed_path)
+    projects = parse_digest_projects(settings.digest_projects)
+    typer.echo(
+        build_daily_digest(wrike, feed, settings.expected_daily_hours, projects)
+    )
 
 
 if __name__ == "__main__":

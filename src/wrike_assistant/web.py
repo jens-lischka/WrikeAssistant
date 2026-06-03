@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 from functools import lru_cache
 
 from fastapi import FastAPI, Header, Request
@@ -14,9 +15,15 @@ from pydantic import BaseModel
 
 from .assistant import Assistant
 from .config import get_settings
+from .store import ChangeFeed
 from .wrike_client import WrikeClient
 
 app = FastAPI(title="Wrike Assistant")
+
+
+@lru_cache
+def _feed() -> ChangeFeed:
+    return ChangeFeed(get_settings().change_feed_path)
 
 
 @lru_cache
@@ -26,7 +33,7 @@ def _assistant() -> Assistant:
     settings = get_settings()
     wrike = WrikeClient(settings.wrike_token, settings.wrike_base_url)
     anthropic_client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    return Assistant(wrike, anthropic_client, settings.anthropic_model)
+    return Assistant(wrike, anthropic_client, settings.anthropic_model, feed=_feed())
 
 
 class ChatRequest(BaseModel):
@@ -71,5 +78,9 @@ async def wrike_webhook(
         ).hexdigest()
         if not hmac.compare_digest(expected, x_hook_signature):
             return {"status": "invalid-signature"}
-    # TODO: persist events (TaskStatusChanged, CommentAdded, ...) to a datastore.
-    return {"status": "ok"}
+    # Wrike delivers a JSON array of events. Persist them to the change-feed.
+    events = json.loads(body or b"[]")
+    if isinstance(events, dict):
+        events = [events]
+    stored = _feed().record_many(events)
+    return {"status": "ok", "stored": str(stored)}

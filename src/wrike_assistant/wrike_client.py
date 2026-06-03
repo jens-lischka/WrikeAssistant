@@ -116,6 +116,30 @@ class WrikeClient:
             },
         )
 
+    # -- folders / projects ------------------------------------------------
+
+    def find_folder_by_name(self, name: str) -> dict[str, Any] | None:
+        """Find a folder/project by exact (case-insensitive) title.
+
+        Wrike's folder list has no server-side title filter, so we fetch the
+        account's folder tree and match locally. Returns the first hit.
+        """
+        folders = self._request("GET", "/folders")
+        wanted = name.strip().lower()
+        for folder in folders:
+            if folder.get("title", "").lower() == wanted:
+                return folder
+        return None
+
+    def folder_task_ids(self, folder_id: str) -> list[str]:
+        """Return ids of all (descendant) tasks under a folder/project."""
+        tasks = self._request(
+            "GET",
+            f"/folders/{folder_id}/tasks",
+            params={"descendants": "true", "fields": "[]"},
+        )
+        return [t["id"] for t in tasks]
+
     # -- comments ----------------------------------------------------------
 
     def add_comment(self, task_id: str, text: str) -> dict[str, Any]:

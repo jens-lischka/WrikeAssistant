@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     expected_daily_hours: float = 8.0
     wrike_webhook_secret: str = ""
 
+    # Path to the local SQLite change-feed.
+    change_feed_path: str = "wrike_assistant.sqlite"
+
+    # Comma-separated "Project Name=folderId" pairs used by the daily digest.
+    digest_projects: str = ""
+
 
 def get_settings() -> Settings:
     """Return a freshly-loaded :class:`Settings` instance."""

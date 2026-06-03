@@ -19,6 +19,21 @@ class FakeWrike:
     def find_task_by_title(self, title: str) -> dict[str, Any] | None:
         return {"id": "TASK123", "title": title}
 
+    def get_task(self, task_id: str) -> dict[str, Any]:
+        return {"id": task_id, "title": f"Task {task_id}"}
+
+    def find_folder_by_name(self, name: str) -> dict[str, Any] | None:
+        return {"id": "FOLDER1", "title": name}
+
+    def folder_task_ids(self, folder_id: str) -> list[str]:
+        return ["T1", "T2"]
+
+    def current_user(self) -> dict[str, Any]:
+        return {"id": "USER1"}
+
+    def timelogs_for_user(self, user_id: str, start, end) -> list[dict[str, Any]]:
+        return [{"hours": 5.0}]
+
     def add_comment(self, task_id: str, text: str) -> dict[str, Any]:
         self.comments.append((task_id, text))
         return {"id": "CMT"}

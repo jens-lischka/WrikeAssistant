@@ -45,9 +45,10 @@ writes).
   the status is set via API. We therefore call the *Create Approval* endpoint
   explicitly after changing status. See `create_approval` in `wrike_client.py`.
 - **No granular audit-history endpoint.** "What changed since yesterday" is built
-  from the `updatedDate` task filter for a snapshot, and (recommended for rich
-  summaries) from **account webhooks** recorded into a local change-feed. The
-  webhook receiver is sketched in `web.py` but storage is left to you.
+  from **account webhooks** recorded into a local SQLite change-feed
+  (`store.py`), so it reports real *transitions* (status moves, comments added).
+  If the feed is empty it falls back to the `updatedDate` task filter for a
+  snapshot. Point a Wrike account webhook at `POST /webhooks/wrike`.
 - **Auth:** uses a Wrike **permanent token** (fine for single-user / prototype).
   Swap to OAuth 2.0 for a multi-user rollout so timelogs/approvals are attributed
   to each real user.
@@ -71,6 +72,7 @@ CLI:
 wrike-assistant chat                 # interactive loop
 wrike-assistant ask "I incorporated the final copy, it's ready for review, 2h"
 wrike-assistant timesheet-check      # report missing hours for yesterday
+wrike-assistant daily-digest         # missing hours + per-project changes
 ```
 
 Web chat (FastAPI):
@@ -85,12 +87,25 @@ uvicorn wrike_assistant.web:app --reload
 | File | Responsibility |
 |---|---|
 | `config.py` | Settings from env (`pydantic-settings`) |
-| `wrike_client.py` | Thin Wrike API v4 client: comments, status, approvals, timelogs, queries |
+| `wrike_client.py` | Thin Wrike API v4 client: comments, status, approvals, timelogs, folder/task queries |
 | `intent.py` | Claude tool-use parser: text → `ActionPlan` |
 | `assistant.py` | Orchestrates parse → confirm → execute; "what changed" summaries |
+| `store.py` | SQLite change-feed: records webhook events, queries by time/task |
 | `timesheet.py` | Missing-hours check |
+| `digest.py` | Daily digest: missing hours + per-project change summary |
 | `cli.py` | Typer CLI |
-| `web.py` | FastAPI web-chat + webhook receiver stub |
+| `web.py` | FastAPI web-chat + Wrike webhook receiver (persists to the change-feed) |
+
+## Change-feed & daily digest
+
+1. In Wrike, create an **account webhook** pointing at
+   `https://<your-host>/webhooks/wrike` (optionally set `WRIKE_WEBHOOK_SECRET`
+   to verify the `X-Hook-Signature`).
+2. Events (`TaskStatusChanged`, `CommentAdded`, …) are stored in the SQLite
+   change-feed at `CHANGE_FEED_PATH`.
+3. Configure `DIGEST_PROJECTS` (e.g. `Spring=IEAAABC123,Brand=IEAAXYZ789`) and
+   schedule `wrike-assistant daily-digest` once a day (cron / Cloud Scheduler /
+   GitHub Action) to deliver the missing-hours warning plus per-project changes.
 
 ## Tests
 
