@@ -1,0 +1,20 @@
+{
+  "name": "Wrike Assistant",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "pip install -e '.[dev]'",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"]
+    }
+  },
+  // These names are read from your Codespaces secrets (Settings -> Codespaces).
+  // Set them once and they are injected as environment variables - no .env file.
+  "secrets": {
+    "WRIKE_TOKEN": {
+      "description": "Wrike permanent token (Wrike -> Apps & Integrations -> API)."
+    },
+    "ANTHROPIC_API_KEY": {
+      "description": "Anthropic API key from console.anthropic.com."
+    }
+  }
+}

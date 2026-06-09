@@ -53,7 +53,32 @@ writes).
   Swap to OAuth 2.0 for a multi-user rollout so timelogs/approvals are attributed
   to each real user.
 
-## Setup
+## Testing on GitHub — no local setup needed
+
+If you don't have a development machine set up, you can run everything from the
+browser:
+
+### 1. See the tests pass (GitHub Actions)
+Every push runs the test suite automatically (`.github/workflows/ci.yml`). Open
+the **Actions** tab on GitHub to see the green ✓. The tests use fakes, so they
+need **no secrets**.
+
+### 2. Run it for real (GitHub Codespaces)
+1. On the repo page, click **Code → Codespaces → Create codespace**. This opens a
+   ready-to-use environment in your browser (Python + deps already installed).
+2. Store your keys as **Codespaces secrets** (no `.env` file): GitHub →
+   **Settings → Codespaces → Secrets** → add `WRIKE_TOKEN` and
+   `ANTHROPIC_API_KEY`. They are injected as environment variables automatically
+   (see `.devcontainer/devcontainer.json`).
+3. In the Codespace terminal:
+   ```bash
+   wrike-assistant ask "I incorporated the final copy on <task>, ready for review, 2h"
+   ```
+
+> Secrets stored this way never touch the repo — this is the recommended way to
+> supply credentials, instead of committing them.
+
+## Local setup (if you have Python + Git)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
