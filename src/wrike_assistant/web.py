@@ -9,8 +9,10 @@ import hashlib
 import hmac
 import json
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import FastAPI, Header, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .assistant import Assistant
@@ -19,6 +21,14 @@ from .store import ChangeFeed
 from .wrike_client import WrikeClient
 
 app = FastAPI(title="Wrike Assistant")
+
+_STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/")
+def index() -> FileResponse:
+    """Serve the chat web page."""
+    return FileResponse(_STATIC / "index.html")
 
 
 @lru_cache

@@ -30,6 +30,9 @@ wrike-assistant = "wrike_assistant.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+wrike_assistant = ["static/*.html"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 asyncio_mode = "auto"

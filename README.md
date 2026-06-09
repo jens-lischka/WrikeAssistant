@@ -70,10 +70,18 @@ need **no secrets**.
    **Settings → Codespaces → Secrets** → add `WRIKE_TOKEN` and
    `ANTHROPIC_API_KEY`. They are injected as environment variables automatically
    (see `.devcontainer/devcontainer.json`).
-3. In the Codespace terminal:
+3. In the Codespace terminal, either run a one-off command:
    ```bash
    wrike-assistant ask "I incorporated the final copy on <task>, ready for review, 2h"
    ```
+   …or start the **web chat** and open it in your browser:
+   ```bash
+   uvicorn wrike_assistant.web:app --host 0.0.0.0 --port 8000
+   ```
+   Codespaces will pop up a notification to **open the forwarded port 8000** (or
+   see the **Ports** tab). Click it — that `https://…app.github.dev` URL is your
+   web chat. The home page (`/`) is the chat UI; type a message, review the plan,
+   and click **Confirm & run**.
 
 > Secrets stored this way never touch the repo — this is the recommended way to
 > supply credentials, instead of committing them.

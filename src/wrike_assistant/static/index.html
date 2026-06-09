@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wrike Assistant</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      max-width: 720px; margin: 0 auto; padding: 24px; line-height: 1.5;
+    }
+    h1 { font-size: 1.4rem; }
+    .hint { color: #666; font-size: .9rem; margin-bottom: 16px; }
+    #log { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+    .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; }
+    .you { background: #2563eb; color: #fff; align-self: flex-end; max-width: 80%; }
+    .bot { background: #f1f1f4; color: #111; align-self: flex-start; max-width: 90%; }
+    .row { display: flex; gap: 8px; }
+    input[type=text] { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 1rem; cursor: pointer; }
+    button.secondary { background: #16a34a; }
+    button:disabled { opacity: .5; cursor: default; }
+  </style>
+</head>
+<body>
+  <h1>Wrike Assistant</h1>
+  <p class="hint">
+    Type what you did in plain English, e.g.
+    <em>"I incorporated the final copy on Homepage hero, ready for review, 2h"</em>.
+    The assistant shows you the plan first; nothing is written until you confirm.
+  </p>
+
+  <div id="log"></div>
+
+  <div class="row">
+    <input id="message" type="text" placeholder="Tell me what happened…" autofocus />
+    <button id="send">Plan</button>
+  </div>
+
+  <script>
+    const log = document.getElementById("log");
+    const input = document.getElementById("message");
+    const send = document.getElementById("send");
+    let pendingMessage = null; // message awaiting confirmation
+
+    function bubble(text, who) {
+      const div = document.createElement("div");
+      div.className = "msg " + who;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollIntoView({ block: "end" });
+      return div;
+    }
+
+    async function callChat(message, confirm) {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, confirm }),
+      });
+      if (!res.ok) {
+        return { reply: "Error: " + res.status + " " + (await res.text()), executed: false };
+      }
+      return res.json();
+    }
+
+    async function plan() {
+      const message = input.value.trim();
+      if (!message) return;
+      bubble(message, "you");
+      input.value = "";
+      send.disabled = true;
+
+      const data = await callChat(message, false);
+      const botMsg = bubble(data.reply, "bot");
+
+      if (!data.executed && data.reply.indexOf("couldn't find") === -1) {
+        // Offer a confirm button.
+        pendingMessage = message;
+        const confirmBtn = document.createElement("button");
+        confirmBtn.className = "secondary";
+        confirmBtn.textContent = "Confirm & run";
+        confirmBtn.style.marginTop = "8px";
+        confirmBtn.onclick = async () => {
+          confirmBtn.disabled = true;
+          const result = await callChat(pendingMessage, true);
+          bubble(result.reply, "bot");
+          pendingMessage = null;
+          send.disabled = false;
+          input.focus();
+        };
+        botMsg.appendChild(document.createElement("br"));
+        botMsg.appendChild(confirmBtn);
+      } else {
+        send.disabled = false;
+        input.focus();
+      }
+    }
+
+    send.onclick = plan;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") plan(); });
+  </script>
+</body>
+</html>
